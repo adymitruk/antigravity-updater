@@ -15,9 +15,9 @@ swap that build into place.
 ## Install
 
 ```
-git clone git@github.com:adymitruk/antigravity-updater.git ~/repos/oss/antigravity-updater
+git clone git@github.com:adymitruk/antigravity-updater.git ~/dev/oss/antigravity-updater
 for name in check update notify-test selftest; do
-  ln -sfn ~/repos/oss/antigravity-updater/bin/antigravity-$name ~/.local/bin/antigravity-$name
+  ln -sfn ~/dev/oss/antigravity-updater/bin/antigravity-$name ~/.local/bin/antigravity-$name
 done
 ```
 
