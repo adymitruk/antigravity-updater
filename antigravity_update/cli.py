@@ -191,7 +191,6 @@ def cmd_notify_test(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="antigravity-check",
         description="Check and update Google Antigravity tarball installs on Linux.",
         epilog="exit codes: 0 current, 1 update available, 2 could not determine / not installed",
     )
@@ -218,6 +217,11 @@ def build_parser() -> argparse.ArgumentParser:
     test.add_argument("--urgency", default="normal", choices=("low", "normal", "critical"))
     test.add_argument("--timeout-ms", type=int, default=20000)
     test.set_defaults(func=cmd_notify_test)
+
+    # The bin/ wrappers prepend the subcommand, so `antigravity-check --version`
+    # arrives as `check --version`; every subparser needs the flag too.
+    for subparser in (check, upd, test):
+        subparser.add_argument("--version", action="version", version=f"antigravity-updater {__version__}")
     return parser
 
 

@@ -66,7 +66,7 @@ No module reads a global path or opens a socket without an injectable seam:
 - `paths.read_installed(product, directory)` / env overrides
   `ANTIGRAVITY_IDE_DIR`, `ANTIGRAVITY_APP_DIR`
 
-Run everything: `antigravity-selftest` (81 tests, no network, no GUI).
+Run everything: `antigravity-selftest` (82 tests, no network, no GUI).
 
 ## Where the versions come from
 

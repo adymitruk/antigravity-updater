@@ -90,6 +90,15 @@ class ParserTest(unittest.TestCase):
         self.assertEqual(args.func, cli.cmd_notify_test)
         self.assertEqual(args.timeout_ms, 20000)
 
+    def test_version_flag_works_after_the_subcommand(self):
+        # The bin/ wrappers prepend the subcommand, so this is the real shape.
+        for argv in (["--version"], ["check", "--version"], ["update", "--version"], ["notify-test", "--version"]):
+            with self.subTest(argv=argv), contextlib.redirect_stdout(io.StringIO()) as out:
+                with self.assertRaises(SystemExit) as exit_info:
+                    cli.main(argv)
+                self.assertEqual(exit_info.exception.code, 0)
+                self.assertIn("antigravity-updater", out.getvalue())
+
 
 class CollectTest(unittest.TestCase):
     def setUp(self):
