@@ -77,13 +77,25 @@ class TableTest(unittest.TestCase):
 class ParserTest(unittest.TestCase):
     def test_products_default_to_both(self):
         args = cli.build_parser().parse_args(["check"])
-        self.assertEqual(list(args.products), list(cli.PRODUCTS))
+        self.assertEqual(args.products, [])
+        self.assertEqual(cli.selected(args), cli.PRODUCTS)
         self.assertFalse(args.notify)
 
-    def test_single_product(self):
+    def test_explicit_product(self):
         args = cli.build_parser().parse_args(["update", "app", "--yes"])
         self.assertEqual(list(args.products), ["app"])
+        self.assertEqual(cli.selected(args), ("app",))
         self.assertTrue(args.yes)
+
+    def test_unknown_product_rejected(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as exit_info:
+                cli.build_parser().parse_args(["check", "widget"])
+        self.assertEqual(exit_info.exception.code, 2)
+
+    def test_both_products_accepted(self):
+        args = cli.build_parser().parse_args(["check", "ide", "app"])
+        self.assertEqual(cli.selected(args), ("ide", "app"))
 
     def test_notify_test_defaults(self):
         args = cli.build_parser().parse_args(["notify-test"])
@@ -152,6 +164,19 @@ class CollectTest(unittest.TestCase):
 
 
 class MainTest(unittest.TestCase):
+    def test_check_default_passes_both_products(self):
+        # Regression: argparse validated the default list on 3.13 and crashed.
+        seen = {}
+
+        def fake_collect(products, get=sources.http_get):
+            seen["products"] = tuple(products)
+            return [plan(update.UP_TO_DATE)]
+
+        with mock.patch.object(cli, "collect", fake_collect), contextlib.redirect_stdout(io.StringIO()):
+            code = cli.main(["check"])
+        self.assertEqual(code, cli.EXIT_OK)
+        self.assertEqual(seen["products"], cli.PRODUCTS)
+
     def test_check_command_prints_and_exits(self):
         buffer = io.StringIO()
         with mock.patch.object(cli, "collect", lambda products, get=sources.http_get: [plan(update.UPDATE_AVAILABLE)]):

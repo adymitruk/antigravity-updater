@@ -21,6 +21,17 @@ EXIT_UPDATE = 1
 EXIT_PROBLEM = 2
 
 
+def product_arg(value: str) -> str:
+    """argparse type for the product positional (nicer than `choices`)."""
+    if value not in PRODUCTS:
+        raise argparse.ArgumentTypeError(f"unknown product {value!r} (choose from {', '.join(PRODUCTS)})")
+    return value
+
+
+def selected(args: argparse.Namespace) -> tuple[str, ...]:
+    return tuple(args.products or PRODUCTS)
+
+
 def _label(product: str) -> str:
     return LABELS.get(product, product)
 
@@ -126,7 +137,7 @@ def _notification(plans: list[update.Plan]) -> tuple[str, str]:
 
 
 def cmd_check(args: argparse.Namespace) -> int:
-    plans = collect(tuple(args.products))
+    plans = collect(selected(args))
     if args.json:
         print(json.dumps([plan.__dict__ | {"installed": _installed_text(plan.installed), "latest": _latest_text(plan.latest)} for plan in plans], default=str, indent=2))
     else:
@@ -148,7 +159,7 @@ def _confirm(question: str, *, assume_yes: bool) -> bool:
 
 
 def cmd_update(args: argparse.Namespace) -> int:
-    plans = [plan for plan in collect(tuple(args.products)) if plan.needs_update]
+    plans = [plan for plan in collect(selected(args)) if plan.needs_update]
     if not plans:
         print("Everything is up to date.")
         return EXIT_OK
@@ -198,14 +209,16 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     check = sub.add_parser("check", help="compare installed builds with the vendor sources")
-    check.add_argument("products", nargs="*", choices=PRODUCTS, default=list(PRODUCTS), metavar="product")
+    check.add_argument("products", nargs="*", type=product_arg, default=None, metavar="product",
+                       help="default: both products")
     check.add_argument("--json", action="store_true", help="machine readable output")
     check.add_argument("--notify", action="store_true", help="pop up a desktop notification when anything is behind")
     check.add_argument("--notify-timeout", type=int, default=15000, help="popup lifetime in ms")
     check.set_defaults(func=cmd_check)
 
     upd = sub.add_parser("update", help="download, verify and swap in newer builds")
-    upd.add_argument("products", nargs="*", choices=PRODUCTS, default=list(PRODUCTS), metavar="product")
+    upd.add_argument("products", nargs="*", type=product_arg, default=None, metavar="product",
+                     help="default: both products")
     upd.add_argument("--dry-run", action="store_true", help="show what would happen")
     upd.add_argument("--yes", action="store_true", help="do not ask for confirmation (cron friendly)")
     upd.add_argument("--force", action="store_true", help="replace even if the product is running")
