@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Google Antigravity update check
+
+[Timer]
+OnCalendar=*-*-* 10:00
+RandomizedDelaySec=30m
+Persistent=true
+Unit=antigravity-check.service
+
+[Install]
+WantedBy=timers.target

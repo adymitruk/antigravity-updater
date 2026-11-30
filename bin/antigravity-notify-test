@@ -1,0 +1,5 @@
+#!/bin/sh
+# Send one test desktop popup through the same code path the alerts use.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)  # follow the ~/.local/bin symlink
+PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m antigravity_update.cli notify-test "$@"
