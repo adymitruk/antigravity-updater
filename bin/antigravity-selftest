@@ -1,6 +1,5 @@
 #!/bin/sh
-# Run the module test suite (no network, no GUI needed).
+# Run the pure-Bash test suite (no network, no GUI, no Python needed).
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)
-cd "$root"
-exec python3 -m unittest discover -s tests -t . "$@"
+exec bash "$root/tests/selftest.sh" "$@"

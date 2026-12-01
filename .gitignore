@@ -1,7 +1,2 @@
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-.pytest_cache/
 .DS_Store
+*.part

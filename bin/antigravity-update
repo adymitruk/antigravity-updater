@@ -2,4 +2,4 @@
 # Download, verify and swap in newer Google Antigravity builds.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)  # follow the ~/.local/bin symlink
-PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m antigravity_update.cli update "$@"
+exec bash "$root/lib/antigravity-update.sh" update "$@"

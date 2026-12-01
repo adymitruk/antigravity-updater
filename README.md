@@ -1,9 +1,9 @@
 # antigravity-updater
 
-Check and update the two Google Antigravity products that ship as Linux
-tarballs, installed under `~/Tools`:
+Lightweight pure-Bash utility to check and update the two Google Antigravity
+products that ship as Linux x64 tarballs:
 
-| product | install root | how updates work upstream |
+| product | default install root | how updates work upstream |
 | --- | --- | --- |
 | Antigravity IDE | `~/Tools/Antigravity IDE` | checks a real feed (30 s after start, then hourly) and shows an "Update Available" notice; the tarball user still downloads it by hand |
 | Antigravity app | `~/Tools/Antigravity-x64` | no Linux feed at all (`electron-updater` is AppImage-only here), silent |
@@ -14,29 +14,42 @@ swap that build into place.
 
 ## Install
 
-```
-git clone git@github.com:adymitruk/antigravity-updater.git ~/dev/oss/antigravity-updater
+```sh
+git clone https://github.com/adymitruk/antigravity-updater.git
+cd antigravity-updater
+mkdir -p ~/.local/bin
 for name in check update notify-test selftest; do
-  ln -sfn ~/dev/oss/antigravity-updater/bin/antigravity-$name ~/.local/bin/antigravity-$name
+  ln -sfn "$PWD/bin/antigravity-$name" "$HOME/.local/bin/antigravity-$name"
 done
 ```
 
-Requirements: Linux, Python 3.12+ (standard library only, nothing to pip
-install). Popups need `notify-send` from libnotify; `kdialog` is used as a
-fallback. Install roots default to `~/Tools/Antigravity IDE` and
-`~/Tools/Antigravity-x64` and can be overridden with `ANTIGRAVITY_IDE_DIR` and
-`ANTIGRAVITY_APP_DIR`.
+### Requirements
+
+Linux x64, Bash, `curl`, `jq`, `tar`, and standard GNU coreutils (no Python or
+Perl). Desktop popups use `notify-send` (`libnotify`) with `kdialog` as a
+fallback.
+
+If any required tool is missing, the command prints (and, when a notifier is
+available, pops up) copy-pasteable install commands for:
+
+- **Debian/Ubuntu:** `sudo apt install curl jq libnotify-bin`
+- **Arch:** `sudo pacman -S curl jq libnotify`
+- **Omarchy:** `omarchy pkg add curl jq libnotify`
+
+Make sure `~/.local/bin` is on your `PATH`. Install roots default to
+`~/Tools/Antigravity IDE` and `~/Tools/Antigravity-x64` and can be overridden
+with `ANTIGRAVITY_IDE_DIR` and `ANTIGRAVITY_APP_DIR`.
 
 ## Commands
 
-```
+```sh
 antigravity-check                  # table: installed vs latest vs state
 antigravity-check --json           # same, machine readable
 antigravity-check --notify         # popup, only when something is behind
 antigravity-update --dry-run       # show what an update would do
 antigravity-update --yes           # actually do it (no prompt)
 antigravity-notify-test            # one test popup, to prove the plumbing
-antigravity-selftest               # the unit test suite
+antigravity-selftest               # pure-Bash unit test suite
 ```
 
 Exit codes for `check`: `0` everything current, `1` update available,
@@ -46,27 +59,15 @@ Exit codes for `check`: `0` everything current, `1` update available,
 `~/.local/bin` symlinks. It refuses to run while the product is running unless
 `--force` is given.
 
-## Modules (each independently testable)
+## Structure
 
-| module | responsibility | test |
-| --- | --- | --- |
-| `antigravity_update/versions.py` | pure version/commit comparison | `tests/test_versions.py` |
-| `antigravity_update/paths.py` | find installs, read versions (`product.json`, `app.asar`) | `tests/test_paths.py` |
-| `antigravity_update/sources.py` | feed URLs, HTTP, pure payload parsers | `tests/test_sources.py` |
-| `antigravity_update/update.py` | plan, download, sha256, extract, atomic swap, running-PID check | `tests/test_update.py` |
-| `antigravity_update/notify.py` | notify-send / kdialog argv + delivery | `tests/test_notify.py` |
-| `antigravity_update/cli.py` | argparse wiring, table, exit codes | `tests/test_cli.py` |
-
-No module reads a global path or opens a socket without an injectable seam:
-
-- `sources.fetch_ide_latest(commit, get=...)` — `get` defaults to `http_get`
-- `update.download(url, dest, stream=...)` — `stream` defaults to `http_stream`
-- `update.running_pids(install, proc_root=...)` — `proc_root` defaults to `/proc`
-- `notify.send(title, body, runner=..., which=...)`
-- `paths.read_installed(product, directory)` / env overrides
-  `ANTIGRAVITY_IDE_DIR`, `ANTIGRAVITY_APP_DIR`
-
-Run everything: `antigravity-selftest` (85 tests, no network, no GUI).
+- `lib/antigravity-update.sh` — single lightweight, sourceable Bash library
+  (version comparison, `product.json` & binary `app.asar` reading via `od`/`jq`,
+  feed/page parsing, download + SHA-256 verification, safe tarball extract,
+  `/proc` running-PID check, atomic swap, desktop popups, and CLI wiring).
+- `bin/antigravity-{check,update,notify-test,selftest}` — POSIX wrappers that
+  resolve symlinks and invoke the library or test suite.
+- `tests/selftest.sh` — pure-Bash unit test suite (no network, no GUI, no Python).
 
 ## Where the versions come from
 
@@ -83,21 +84,28 @@ version (e.g. `1.107.0`), so the two are not comparable. Commit comparison is.
 ## Daily check
 
 `systemd/` holds a user service + timer (daily, randomized delay, persistent).
-Installed copies live in `~/.config/systemd/user/`:
+Install and enable it from the repository root:
 
+```sh
+mkdir -p ~/.config/systemd/user
+cp systemd/antigravity-check.service systemd/antigravity-check.timer ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now antigravity-check.timer
 ```
+
+Check or disable it later:
+
+```sh
 systemctl --user list-timers antigravity-check.timer
 systemctl --user disable --now antigravity-check.timer   # to turn it off
 ```
 
 The unit runs `antigravity-check --notify`, so a popup appears only when a
-product is behind — never on a quiet day.
-
-## Install / update of this tool itself
-
-Nothing to install beyond the clone and the symlinks above: it is a plain
-package with `bin/` wrappers. Updating a product replaces the product tree only;
-this tool never rewrites itself.
+product is behind (or missing) — never on a quiet day. If you only install one
+of the two products, or use custom `ANTIGRAVITY_IDE_DIR` / `ANTIGRAVITY_APP_DIR`
+paths, customize the service with `systemctl --user edit antigravity-check.service`
+(e.g. pass `ide` or `app` to `ExecStart`, or add `Environment=...` lines, since
+`systemd --user` does not source `.bashrc`/`.zshrc`).
 
 ## Disclaimer
 
@@ -106,8 +114,8 @@ to the same public endpoints the Antigravity IDE uses for its own update check
 and to the public download page; it does not mirror, modify, or redistribute
 vendor binaries. Antigravity is a trademark of Google LLC.
 
-If it breaks after a vendor change, the parsers in `sources.py` are the place to
-look — they are the only code that assumes anything about the payloads.
+If it breaks after a vendor change, `agy_parse_ide_feed` and
+`agy_parse_download_page` in `lib/antigravity-update.sh` are the place to look.
 
 ## License
 
